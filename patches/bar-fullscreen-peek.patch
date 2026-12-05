@@ -1,5 +1,5 @@
 diff --git i/Bar.qml w/Bar.qml
-index 5a8f5d9..5aaa54b 100644
+index 9bbd1c1..80d594c 100644
 --- i/Bar.qml
 +++ w/Bar.qml
 @@ -42,6 +42,17 @@ Item {
@@ -17,10 +17,10 @@ index 5a8f5d9..5aaa54b 100644
 +  // Pointer anywhere over a bar strip. Stock's barHoverCount only counts the
 +  // indicator-peek zone (left of the center box), so fullscreen peek keeps its own.
 +  property int fsBarHoverCount: 0
+   readonly property bool sessionLocked: !!(root.shell && root.shell.sessionLocked)
    property string home: Quickshell.env("HOME")
    property string stateHome: home + "/.local/state"
-   property string omarchyConfigDir: home + "/.config/omarchy"
-@@ -1660,6 +1671,129 @@ Item {
+@@ -1813,6 +1824,127 @@ Item {
      }
    }
  
@@ -95,9 +95,7 @@ index 5a8f5d9..5aaa54b 100644
 +               : x >= w - band
 +      if (near || !root.fsPeek) return
 +      root.hotEdgeHoverCount = 0
-+      root.barHoverCount = 0
 +      root.fsBarHoverCount = 0
-+      centerSectionRevealTimer.restart()
 +      fsPeekHideTimer.stop()
 +      root.fsPeek = false
 +    } }
@@ -147,25 +145,25 @@ index 5a8f5d9..5aaa54b 100644
 +    }
 +  }
 +
-   // Hyprland's window list does not follow fullscreen on its own, and each
-   // BarPanel reads it to drop its input under a fullscreen window.
+   // Refresh the snapshots that decide whether fullscreen covers each bar,
+   // including focus-only scrolling changes and special-workspace toggles.
    Connections {
-@@ -1723,7 +1857,7 @@ Item {
-     visible: !remapGuard.remapping && (cutoutWaitOver || !cutoutPending)
-     // An explicit zone instead of Auto: the reserved area stays the strip's
-     // thickness though the window spans its screen.
+@@ -1958,7 +2090,7 @@ Item {
+     visible: cutoutWaitOver || !cutoutPending
+     // An explicit zone instead of Auto, so it moves with the surface's
+     // thickness in the same commit (settle below).
 -    exclusionMode: root.barHidden ? ExclusionMode.Ignore : ExclusionMode.Normal
 +    exclusionMode: (root.barHidden || root.fullscreenActive) ? ExclusionMode.Ignore : ExclusionMode.Normal
-     exclusiveZone: thickness
+     exclusiveZone: surfaceThickness
  
-     // While this window's widget or bar-move drag is live, the whole surface
-@@ -1747,11 +1881,21 @@ Item {
-     // stays on screen: not the strip, however thick a notch floor makes it,
-     // nor the clear rest that a drag takes input on.
-     readonly property real parkDistance: root.vertical ? implicitWidth : implicitHeight
-+    // Manual hide parks the whole surface; fullscreen parks just the strip
-+    // past the edge and slides it in to peek (in 180ms, out 120ms).
-+    property real parkOffset: root.barHidden ? parkDistance : (root.fullscreenActive && !root.fsPeek ? thickness : 0)
+     // sameWindow, not identity: the drag records the QsWindow interface of
+@@ -1968,12 +2100,22 @@ Item {
+ 
+     // Parked by its whole thickness, so none of it stays on screen however
+     // thick a notch floor makes it.
++    // Fullscreen parks it the same way and slides it in to peek (in 180ms,
++    // out 120ms); a manual hide still jumps.
++    property real parkOffset: (root.barHidden || (root.fullscreenActive && !root.fsPeek)) ? surfaceThickness : 0
 +    Behavior on parkOffset {
 +      enabled: root.fullscreenActive && !root.barHidden
 +      NumberAnimation {
@@ -173,38 +171,39 @@ index 5a8f5d9..5aaa54b 100644
 +        easing.type: Easing.OutCubic
 +      }
 +    }
+     // qmllint disable unresolved-type
      margins {
--      top: root.barHidden && root.position === "top" ? -barWindow.parkDistance : 0
--      bottom: root.barHidden && root.position === "bottom" ? -barWindow.parkDistance : 0
--      left: root.barHidden && root.position === "left" ? -barWindow.parkDistance : 0
--      right: root.barHidden && root.position === "right" ? -barWindow.parkDistance : 0
-+      top: root.position === "top" ? -Math.round(barWindow.parkOffset) : 0
-+      bottom: root.position === "bottom" ? -Math.round(barWindow.parkOffset) : 0
-+      left: root.position === "left" ? -Math.round(barWindow.parkOffset) : 0
-+      right: root.position === "right" ? -Math.round(barWindow.parkOffset) : 0
+-      top: root.barHidden && barWindow.surfaceEdge === "top" ? -barWindow.surfaceThickness : 0
+-      bottom: root.barHidden && barWindow.surfaceEdge === "bottom" ? -barWindow.surfaceThickness : 0
+-      left: root.barHidden && barWindow.surfaceEdge === "left" ? -barWindow.surfaceThickness : 0
+-      right: root.barHidden && barWindow.surfaceEdge === "right" ? -barWindow.surfaceThickness : 0
++      top: barWindow.surfaceEdge === "top" ? -Math.round(barWindow.parkOffset) : 0
++      bottom: barWindow.surfaceEdge === "bottom" ? -Math.round(barWindow.parkOffset) : 0
++      left: barWindow.surfaceEdge === "left" ? -Math.round(barWindow.parkOffset) : 0
++      right: barWindow.surfaceEdge === "right" ? -Math.round(barWindow.parkOffset) : 0
      }
+     // qmllint enable unresolved-type
  
-     anchors {
-@@ -1796,7 +1940,7 @@ Item {
+@@ -2123,7 +2265,7 @@ Item {
      color: "transparent"
      surfaceFormat.opaque: false
      WlrLayershell.namespace: "omarchy-bar"
 -    WlrLayershell.layer: WlrLayer.Top
 +    WlrLayershell.layer: root.fullscreenActive ? WlrLayer.Overlay : WlrLayer.Top
  
-     // Whether the active workspace on this screen holds a real fullscreen
-     // window, which fades the bar out.
-@@ -1813,7 +1957,7 @@ Item {
-     // every layer on the monitor back above whenever a window on any other
-     // workspace leaves fullscreen, or the layer remaps. The invisible strip
-     // would then take the clicks meant for the top of the fullscreen window.
--    mask: dragActive ? null : (underFullscreen ? noInputRegion : stripInputRegion)
-+    mask: dragActive ? null : (underFullscreen && !root.fullscreenActive ? noInputRegion : stripInputRegion)
+     // Only drop input while fullscreen covers the screen. A special workspace
+     // exposes the bar above the normal workspace beneath it.
+@@ -2151,7 +2293,7 @@ Item {
+     // above whenever a window on any other workspace leaves fullscreen, or
+     // the layer remaps. The invisible strip would then take the clicks meant
+     // for the top of the fullscreen window.
+-    mask: underFullscreen && !dragActive ? noInputRegion : null
++    mask: underFullscreen && !dragActive && !root.fullscreenActive ? noInputRegion : null
  
      Region {
-       id: stripInputRegion
-@@ -1838,6 +1982,11 @@ Item {
-         color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
+       id: noInputRegion
+@@ -2182,6 +2324,11 @@ Item {
+         opacity: root.consoleBlend
        }
  
 +      HoverHandler {

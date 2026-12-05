@@ -55,8 +55,8 @@ Each piece works **on its own**, so take only the parts you want.
 ## Requirements
 
 - **Omarchy** with the Quickshell-based `omarchy-shell` bar and the Lua Hyprland config.
-  The bar patches are made for **Omarchy 4.5**; the 4.0 versions are in the history at
-  commit `516228f`.
+  The bar patches are made for **Omarchy 4.6**; the 4.5 versions are in the history at
+  commit `3aa9499`, and the 4.0 versions at `516228f`.
 - **`cava`** for the waveform: `sudo pacman -S cava`
 - **`jq`** for the album-art click (installed with Omarchy).
 - **`base-devel`** and Hyprland headers, only if you build the kinetic-scroll plugin.
@@ -211,9 +211,9 @@ because Quickshell's `hasFullscreen` flag can fall out of sync. While the bar is
 checks `hyprctl cursorpos` every 0.4 s and hides the bar if the pointer is clearly elsewhere,
 in case a leave event was missed.
 
-Since Omarchy 4.5 the bar's surface spans the whole screen and only its strip is drawn, so the
-peek parks just the strip's thickness past the edge, and keeps the strip taking input under
-fullscreen (stock drops all input there) so it can be hovered.
+In Omarchy 4.6 the bar's surface is just the strip again, so the peek parks the whole surface
+past the edge (the same way a manual hide does, but animated), and keeps the strip taking input
+under fullscreen (stock drops all input there) so it can be hovered.
 
 </details>
 

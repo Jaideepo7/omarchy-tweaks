@@ -1,8 +1,8 @@
 diff --git i/Bar.qml w/Bar.qml
-index 01eeeb8..5a8f5d9 100644
+index f7cdff5..9bbd1c1 100644
 --- i/Bar.qml
 +++ w/Bar.qml
-@@ -2962,6 +2962,150 @@ Item {
+@@ -3294,6 +3294,150 @@ Item {
  
      HoverHandler { id: moduleHover }
  
