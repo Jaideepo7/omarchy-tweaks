@@ -89,3 +89,7 @@ hl.layer_rule({
   ignore_alpha = 0.3,
 })
 -- <<< omarchy-tweaks glass <<<
+
+-- Herdr desktop app is a terminal: tag it so Super+C/V send Ctrl+Shift+C/V
+-- (universal clipboard) instead of Ctrl+C/V, which a terminal treats as ^C/^V.
+o.window("herdr-app", { tag = "+terminal" })

@@ -56,3 +56,34 @@ o.bind("SUPER + ALT + SHIFT + F", "File manager (cwd)", [[bash -c 'uwsm-app -- "
 
 -- Omawrite on SUPER+N
 o.bind("SUPER + N", "Omawrite", { launch = "omawrite" })
+
+-- Universal copy/paste that also works in Zed's integrated terminal.
+-- Zed isn't tagged as a terminal, so Omarchy sends CTRL+C/V, which the Zed
+-- terminal treats as SIGINT / literal ^V. For Zed, send CTRL+Insert /
+-- SHIFT+Insert instead (bound to copy/paste in ~/.config/zed/keymap.json).
+local function zed_send_once(mods, key)
+  hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "down" }))
+  hl.timer(function()
+    hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "up" }))
+  end, { timeout = 50, type = "oneshot" })
+end
+
+local function zed_aware_clipboard(zed_mods, zed_key, default_mods, default_key, term_mods, term_key)
+  return function()
+    local w = hl.get_active_window()
+    if w and w.class == "dev.zed.Zed" then
+      return zed_send_once(zed_mods, zed_key)
+    end
+    for _, tag in ipairs((w and w.tags) or {}) do
+      if tag:gsub("%*$", "") == "terminal" then
+        return zed_send_once(term_mods, term_key)
+      end
+    end
+    zed_send_once(default_mods, default_key)
+  end
+end
+
+hl.unbind("SUPER + C")
+o.bind("SUPER + C", "Universal copy", zed_aware_clipboard("CTRL", "Insert", "CTRL", "C", "CTRL SHIFT", "C"))
+hl.unbind("SUPER + V")
+o.bind("SUPER + V", "Universal paste", zed_aware_clipboard("SHIFT", "Insert", "CTRL", "V", "CTRL SHIFT", "V"))
