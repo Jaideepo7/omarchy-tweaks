@@ -1,8 +1,8 @@
 diff --git a/Panel.qml b/Panel.qml
-index fc9ff58..3f201b3 100644
+index c1b48fe..514f1e7 100644
 --- a/Panel.qml
 +++ b/Panel.qml
-@@ -1110,6 +1110,11 @@ Panel {
+@@ -1314,6 +1314,11 @@ Panel {
      owner: root
      bar: root.bar
      open: root.opened
@@ -11,6 +11,6 @@ index fc9ff58..3f201b3 100644
 +    margin: Math.max(Commons.Style.gapsOut, Commons.Style.space(10))
 +    borderSpec: Commons.Border.flat(Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.38), 1)
 +    GlassCard {}
+     onVisibleChanged: if (!visible && !root.opened) root.releaseScanner()
      focusTarget: panel.loadedContent
      contentWidth: panel.fittedContentWidth(Style.space(380))
-     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)

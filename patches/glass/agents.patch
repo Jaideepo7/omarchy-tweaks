@@ -1,8 +1,20 @@
 diff --git a/Panel.qml b/Panel.qml
-index 33a0627..eba9a13 100644
+index 78684b9..f81420b 100644
 --- a/Panel.qml
 +++ b/Panel.qml
-@@ -985,6 +985,11 @@ Panel {
+@@ -6,8 +6,9 @@ import Quickshell.Wayland
+ import qs.Commons
+ import qs.Commons as Commons
+ import qs.Ui
+-import "../panels/elsewhen/Model.js" as Reorder
+-import "../panels/tailscale" as Tailscale
++// mine: a clone cannot reach the built-in siblings by a relative path (Omarchy 4.6 bug)
++import "file:///usr/share/omarchy/shell/plugins/panels/elsewhen/Model.js" as Reorder
++import "file:///usr/share/omarchy/shell/plugins/panels/tailscale" as Tailscale
+ 
+ Panel {
+   id: root
+@@ -2163,6 +2164,11 @@ Panel {
      owner: root
      bar: root.bar
      open: root.opened
@@ -11,6 +23,6 @@ index 33a0627..eba9a13 100644
 +    margin: Math.max(Commons.Style.gapsOut, Commons.Style.space(10))
 +    borderSpec: Commons.Border.flat(Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.38), 1)
 +    GlassCard {}
-     focusTarget: panel.loadedContent
+     focusTarget: root.openFocusItem
      contentWidth: panel.fittedContentWidth(Style.space(380))
      contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.space(860))

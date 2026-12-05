@@ -326,6 +326,11 @@ panel loader skips it.
 Each card's fill stays at least 30% opaque, because the blur rule's `ignore_alpha` leaves
 anything more see-through unblurred.
 
+The patches are made for **Omarchy 4.6**. On 4.6 the stock Agents panel imports two built-in
+neighbours by a relative path (`../panels/elsewhen`, `../panels/tailscale`), which doesn't
+resolve from a clone in `~/.config/omarchy/plugins/`, so any Agents clone fails to load.
+`agents.patch` also points those two imports at the packaged files with `file://` URLs.
+
 </details>
 
 **Undo:** for each plugin, `patch -R -p1 -d ~/.config/omarchy/plugins/$USER.<name> < patches/glass/<name>.patch`

@@ -1,8 +1,8 @@
 diff --git a/Service.qml b/Service.qml
-index cdeff11..671b047 100644
+index 26566c9..7187917 100644
 --- a/Service.qml
 +++ b/Service.qml
-@@ -72,7 +72,10 @@ Item {
+@@ -70,7 +70,10 @@ Item {
    readonly property bool barVertical: barPosition === "left" || barPosition === "right"
    readonly property int defaultBarSize: barVertical ? Style.bar.sizeVertical : Style.bar.sizeHorizontal
    function marginsFor(screenName) {
@@ -13,12 +13,12 @@ index cdeff11..671b047 100644
 +                                Math.max(Style.gapsOut, Style.space(10)))
    }
    readonly property int notificationWidth: Style.space(380)
- 
+   readonly property int maxNotificationWidth: Style.space(560)
 diff --git a/Toast.qml b/Toast.qml
-index 025f99d..e63ffb6 100644
+index e58cc26..4ce016e 100644
 --- a/Toast.qml
 +++ b/Toast.qml
-@@ -75,6 +75,28 @@ Item {
+@@ -77,6 +77,28 @@ Item {
    readonly property color bodyColor: Qt.darker(Commons.Color.notifications.text, 1.15)
    readonly property color accentColor: critical ? Commons.Color.urgent
                                                 : (row.urgency === 0 ? dimColor : Commons.Color.notifications.countdown)
@@ -45,9 +45,9 @@ index 025f99d..e63ffb6 100644
 +  readonly property color chromeTint: glassFrost && !critical ? Commons.Color.notifications.text : glassTint
 +  readonly property color glassTint: critical ? Commons.Color.urgent : Commons.Color.accent
    readonly property bool hasBody: String(row.body || "").length > 0
+   readonly property string ageText: ago()
    readonly property bool redacted: Store.redacted(row)
-   // Omarchy's own toasts and bare notify-send calls name no source worth a
-@@ -223,10 +245,35 @@ Item {
+@@ -245,10 +267,35 @@ Item {
      id: plate
      width: body.width
      height: body.height
@@ -87,7 +87,7 @@ index 025f99d..e63ffb6 100644
    }
  
    // The keyboard's card is tinted with the theme's hover fill, buttons and all.
-@@ -234,6 +281,7 @@ Item {
+@@ -256,6 +303,7 @@ Item {
      anchors.fill: plate
      anchors { leftMargin: plate.borderLeft; rightMargin: plate.borderRight
                topMargin: plate.borderTop; bottomMargin: plate.borderBottom }
@@ -95,7 +95,7 @@ index 025f99d..e63ffb6 100644
      visible: card.selected
      color: Style.hoverFillFor(Commons.Color.notifications.text, Commons.Color.accent)
    }
-@@ -306,17 +354,24 @@ Item {
+@@ -345,17 +393,24 @@ Item {
          readonly property bool photo: best !== "" && best === sent
          readonly property bool mono: !photo && Icons.isSymbolic(best)
  
@@ -124,7 +124,7 @@ index 025f99d..e63ffb6 100644
              font.family: Style.font.family
              font.pixelSize: Style.font.body
              font.weight: Font.DemiBold
-@@ -331,12 +386,13 @@ Item {
+@@ -370,12 +425,13 @@ Item {
            text: String(card.row.glyph || "")
            color: Commons.Color.notifications.text
            font.family: Delivery.omarchyGlyph(card.row.glyph) ? "omarchy" : Style.font.family
@@ -139,7 +139,7 @@ index 025f99d..e63ffb6 100644
            visible: thumb.pictured
            source: card.reloading ? "" : thumb.best
            onStatusChanged: if (status === Image.Error && thumb.failed < thumb.sources.length) thumb.failed += 1
-@@ -351,7 +407,7 @@ Item {
+@@ -390,7 +446,7 @@ Item {
            // A one-colour icon is brightened to a silhouette and tinted with the
            // theme's text colour, keeping its anti-aliased edge. A photo is
            // rounded like the card, only when the theme rounds at all.
@@ -148,7 +148,7 @@ index 025f99d..e63ffb6 100644
            opacity: thumb.mono ? 0.85 : 1
            layer.enabled: visible && (thumb.mono || rounded)
            layer.effect: MultiEffect {
-@@ -368,7 +424,7 @@ Item {
+@@ -407,7 +463,7 @@ Item {
            anchors.fill: parent
            visible: false
            layer.enabled: true
@@ -157,8 +157,8 @@ index 025f99d..e63ffb6 100644
            color: "black"
          }
        }
-@@ -396,7 +452,7 @@ Item {
-                    - Style.space(8))
+@@ -435,7 +491,7 @@ Item {
+                    - (titleMarks.visible ? titleMarks.width + Style.space(7) : 0))
              text: card.redacted ? I18n.t("notifications.redactedSummary") : String(card.row.summary || "")
              color: Commons.Color.notifications.text
 -            font.family: "Liberation Sans"
@@ -166,16 +166,16 @@ index 025f99d..e63ffb6 100644
              font.pixelSize: Style.font.title
              font.bold: true
              wrapMode: Text.Wrap
-@@ -447,7 +503,7 @@ Item {
+@@ -498,7 +554,7 @@ Item {
                  id: stamp
                  anchors.centerIn: parent
-                 text: card.ago()
+                 text: card.ageText
 -                color: card.dimColor
 +                color: card.glassFrost ? card.dimColor : card.glassTint  // mine: accent time stamp (dim when frosted)
                  opacity: card.hovered ? 0 : 1
                  visible: opacity > 0.01
                  font.family: Style.font.family
-@@ -489,7 +545,7 @@ Item {
+@@ -540,7 +596,7 @@ Item {
  
          FontMetrics {
            id: metrics
@@ -184,7 +184,7 @@ index 025f99d..e63ffb6 100644
            font.pixelSize: Style.font.title
          }
  
-@@ -507,7 +563,7 @@ Item {
+@@ -558,7 +614,7 @@ Item {
            text: card.redacted ? I18n.t("notifications.redactedBody") : String(card.row.bodyRich || "")
            color: card.bodyColor
            linkColor: Commons.Color.notifications.countdown
