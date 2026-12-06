@@ -1,8 +1,6 @@
-diff --git i/Bar.qml w/Bar.qml
-index 9bbd1c1..80d594c 100644
 --- i/Bar.qml
 +++ w/Bar.qml
-@@ -42,6 +42,17 @@ Item {
+@@ -42,6 +42,17 @@
    // killing the entire shell. Hidden panels stay mapped but park off-screen
    // without an exclusion zone; updated by the FileView watcher further down.
    property bool barHidden: false
@@ -20,14 +18,16 @@ index 9bbd1c1..80d594c 100644
    readonly property bool sessionLocked: !!(root.shell && root.shell.sessionLocked)
    property string home: Quickshell.env("HOME")
    property string stateHome: home + "/.local/state"
-@@ -1813,6 +1824,127 @@ Item {
+@@ -1813,6 +1824,143 @@
      }
    }
  
 +  // Ask Hyprland directly. Quickshell's workspace.hasFullscreen can go stale
 +  // (seen: Hyprland reports fullscreen while it says false), and a probe that
-+  // is already running ignores running=true, so events queue a re-run, and a
-+  // slow resync catches anything missed.
++  // is already running ignores running=true, so events queue a re-run.
++  // Battery: one hyprctl process, no bash/jq, and no polling while nothing is
++  // fullscreen. Entering fullscreen always arrives as an event; the slow resync
++  // only runs while fullscreen, to catch a missed exit (bar stuck hidden).
 +  property bool fullscreenProbePending: false
 +  function probeFullscreen() {
 +    if (fullscreenProbe.running) { fullscreenProbePending = true; return }
@@ -36,11 +36,12 @@ index 9bbd1c1..80d594c 100644
 +  Process {
 +    id: fullscreenProbe
 +    running: true
-+    command: ["bash", "-c", "hyprctl -j activeworkspace | jq -r '.hasfullscreen'"]
-+    stdout: SplitParser { onRead: function(line) {
-+      var v = String(line).trim() === "true"
-+      root.fullscreenActive = v
-+    } }
++    command: ["hyprctl", "-j", "activeworkspace"]
++    stdout: StdioCollector {
++      onStreamFinished: {
++        try { root.fullscreenActive = JSON.parse(text).hasfullscreen === true } catch (e) {}
++      }
++    }
 +    onExited: if (root.fullscreenProbePending) {
 +      root.fullscreenProbePending = false
 +      Qt.callLater(root.probeFullscreen)
@@ -54,14 +55,16 @@ index 9bbd1c1..80d594c 100644
 +  Timer {
 +    interval: 1500
 +    repeat: true
-+    running: true
++    running: root.fullscreenActive && !root.sessionLocked
 +    onTriggered: root.probeFullscreen()
 +  }
++  // Re-check after unlocking: events may have been missed while locked.
++  onSessionLockedChanged: if (!sessionLocked) fullscreenEventDelay.restart()
 +  Connections {
 +    target: Hyprland
 +    function onRawEvent(event) {
 +      var n = event.name
-+      if (n === "fullscreen" || n === "workspace" || n === "workspacev2" || n === "focusedmon" || n === "focusedmonv2" || n === "activewindowv2" || n === "closewindow" || n === "movewindow" || n === "movewindowv2")
++      if (n === "fullscreen" || n === "workspace" || n === "workspacev2" || n === "focusedmon" || n === "focusedmonv2" || n === "activewindowv2" || n === "openwindow" || n === "closewindow" || n === "movewindow" || n === "movewindowv2")
 +        fullscreenEventDelay.restart()
 +    }
 +  }
@@ -81,24 +84,35 @@ index 9bbd1c1..80d594c 100644
 +    running: root.fullscreenActive && root.fsPeek
 +    onTriggered: if (!cursorProbe.running) cursorProbe.running = true
 +  }
++  // One hyprctl call; the monitor under the cursor comes from Quickshell's
++  // screens (logical geometry, same as Hyprland's cursorpos).
 +  Process {
 +    id: cursorProbe
-+    command: ["bash", "-c", "p=$(hyprctl cursorpos | tr -d ,); set -- $p; hyprctl -j monitors | jq -r --argjson x $1 --argjson y $2 '.[] | select($x >= .x and $x < .x + .width/.scale and $y >= .y and $y < .y + .height/.scale) | \"\\($x - .x) \\($y - .y) \\(.width/.scale) \\(.height/.scale)\"' | head -n1"]
-+    stdout: SplitParser { onRead: function(line) {
-+      var v = String(line).trim().split(/\s+/).map(Number)
-+      if (v.length < 4 || v.some(isNaN)) return
-+      var x = v[0], y = v[1], w = v[2], h = v[3]
-+      var band = root.barSize + 6
-+      var near = root.position === "top" ? y <= band
-+               : root.position === "bottom" ? y >= h - band
-+               : root.position === "left" ? x <= band
-+               : x >= w - band
-+      if (near || !root.fsPeek) return
-+      root.hotEdgeHoverCount = 0
-+      root.fsBarHoverCount = 0
-+      fsPeekHideTimer.stop()
-+      root.fsPeek = false
-+    } }
++    command: ["hyprctl", "-j", "cursorpos"]
++    stdout: StdioCollector {
++      onStreamFinished: {
++        var c
++        try { c = JSON.parse(text) } catch (e) { return }
++        if (!root.fsPeek || typeof c.x !== "number" || typeof c.y !== "number") return
++        var screens = Quickshell.screens
++        for (var i = 0; i < screens.length; i++) {
++          var sc = screens[i]
++          if (c.x < sc.x || c.x >= sc.x + sc.width || c.y < sc.y || c.y >= sc.y + sc.height) continue
++          var x = c.x - sc.x, y = c.y - sc.y, w = sc.width, h = sc.height
++          var band = root.barSize + 6
++          var near = root.position === "top" ? y <= band
++                   : root.position === "bottom" ? y >= h - band
++                   : root.position === "left" ? x <= band
++                   : x >= w - band
++          if (near) return
++          root.hotEdgeHoverCount = 0
++          root.fsBarHoverCount = 0
++          fsPeekHideTimer.stop()
++          root.fsPeek = false
++          return
++        }
++      }
++    }
 +  }
 +  onFsBarHoverCountChanged: {
 +    if (!fullscreenActive) return
@@ -148,7 +162,7 @@ index 9bbd1c1..80d594c 100644
    // Refresh the snapshots that decide whether fullscreen covers each bar,
    // including focus-only scrolling changes and special-workspace toggles.
    Connections {
-@@ -1958,7 +2090,7 @@ Item {
+@@ -1958,7 +2106,7 @@
      visible: cutoutWaitOver || !cutoutPending
      // An explicit zone instead of Auto, so it moves with the surface's
      // thickness in the same commit (settle below).
@@ -157,7 +171,7 @@ index 9bbd1c1..80d594c 100644
      exclusiveZone: surfaceThickness
  
      // sameWindow, not identity: the drag records the QsWindow interface of
-@@ -1968,12 +2100,22 @@ Item {
+@@ -1968,12 +2116,22 @@
  
      // Parked by its whole thickness, so none of it stays on screen however
      // thick a notch floor makes it.
@@ -184,7 +198,7 @@ index 9bbd1c1..80d594c 100644
      }
      // qmllint enable unresolved-type
  
-@@ -2123,7 +2265,7 @@ Item {
+@@ -2123,7 +2281,7 @@
      color: "transparent"
      surfaceFormat.opaque: false
      WlrLayershell.namespace: "omarchy-bar"
@@ -193,7 +207,7 @@ index 9bbd1c1..80d594c 100644
  
      // Only drop input while fullscreen covers the screen. A special workspace
      // exposes the bar above the normal workspace beneath it.
-@@ -2151,7 +2293,7 @@ Item {
+@@ -2151,7 +2309,7 @@
      // above whenever a window on any other workspace leaves fullscreen, or
      // the layer remaps. The invisible strip would then take the clicks meant
      // for the top of the fullscreen window.
@@ -202,7 +216,7 @@ index 9bbd1c1..80d594c 100644
  
      Region {
        id: noInputRegion
-@@ -2182,6 +2324,11 @@ Item {
+@@ -2182,6 +2340,11 @@
          opacity: root.consoleBlend
        }
  

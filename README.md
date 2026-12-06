@@ -103,7 +103,9 @@ omarchy plugin enable jaideep.visualizer --section center
 omarchy restart shell
 ```
 
-- **Waveform:** 10 bars, driven by `cava`, that move with whatever is playing.
+- **Waveform:** 10 bars, driven by `cava`, that move with whatever is playing. `cava` only
+  runs while something is playing and the bar can be seen: it stops while the bar is hidden,
+  under a fullscreen window (including the screensaver), or while the screen is locked.
 - **Media card:** click the waveform, or hover it for 0.5 s, to get **⏮ / ⏯ / ⏭**. The
   play/pause icon follows the player's state, and controls the player doesn't support are
   dimmed.
@@ -206,10 +208,12 @@ omarchy restart shell
 <summary>How it works</summary>
 
 A 2 px invisible strip on the Overlay layer watches the screen edge. Fullscreen state comes
-from `hyprctl -j activeworkspace`. It is checked on Hyprland events and again every 1.5 s,
-because Quickshell's `hasFullscreen` flag can fall out of sync. While the bar is showing, it
-checks `hyprctl cursorpos` every 0.4 s and hides the bar if the pointer is clearly elsewhere,
-in case a leave event was missed.
+from `hyprctl -j activeworkspace`, because Quickshell's `hasFullscreen` flag can fall out of
+sync. It is checked on Hyprland events, and only while something is fullscreen it is also
+re-checked every 1.5 s in case leaving fullscreen was missed; with no fullscreen window
+nothing polls. While the bar is peeking, it checks `hyprctl cursorpos` every 0.4 s and hides
+the bar if the pointer is clearly elsewhere, in case a leave event was missed. Each check is
+a single `hyprctl` call with no shell or `jq`.
 
 In Omarchy 4.6 the bar's surface is just the strip again, so the peek parks the whole surface
 past the edge (the same way a manual hide does, but animated), and keeps the strip taking input

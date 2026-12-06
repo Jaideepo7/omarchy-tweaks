@@ -37,12 +37,20 @@ BarWidget {
   // Only run cava while something is actually playing. Left running, it pushed
   // 30 updates/s even in silence, repainting the bar and keeping the GPU awake.
   readonly property bool playing: !!activePlayer && activePlayer.isPlaying
-  onPlayingChanged: if (!playing) levels = new Array(barCount).fill(0)
+
+  // ...and only while the bar can be seen, the same checks as Omarchy's media
+  // title scroll: not hidden, not locked (the lock screen also turns the
+  // displays off), not under a fullscreen window (which includes the idle
+  // screensaver). Opting in is what makes the bar pass underFullscreen to us.
+  readonly property bool acceptsUnderFullscreen: true
+  readonly property bool onScreen: visible && !!bar && !bar.barHidden && !bar.sessionLocked && !underFullscreen
+  readonly property bool cavaActive: playing && onScreen
+  onCavaActiveChanged: if (!cavaActive) levels = new Array(barCount).fill(0)
 
   Process {
     id: cava
     command: ["cava", "-p", Qt.resolvedUrl("cava.conf").toString().replace("file://", "")]
-    running: root.playing
+    running: root.cavaActive
     stdout: SplitParser {
       onRead: function(line) {
         var parts = line.split(";")
